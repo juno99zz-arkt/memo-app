@@ -3,7 +3,7 @@
 //   · 최근 7일 정리 리포트: 한 줄 요약 + 최신 리포트의 다음 기한 (보안이 공개·비식별인 리포트만)
 // 구글 캘린더는 피클이 직접 읽는다. 사내전용·개인정보 노트와 수집함(0. Inbox/Inbox_*) 본문은 읽지 않는다.
 // 사용: MEMO_PASSWORD=... node scripts/pickle-digest.mjs <vault.json> <옵시디언 저장소 폴더>
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { openSync, readSync, closeSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { webcrypto as crypto } from 'node:crypto';
 import { englishBrief } from './english-brief.mjs';
@@ -237,6 +237,25 @@ if (existsSync(auditPath)) {
   if (day && (now - new Date(day + 'T00:00:00')) / 864e5 <= 8)
     out += `\n\n## NoJI 자동화 주간 점검 (${day})\n\n> 이 구역이 새로 바뀐 날에는 브리핑 맨 앞에서 먼저 보고하세요.\n\n` +
       audit.replace(/^---[\s\S]*?---\s*/, '').split('\n').slice(0, 40).join('\n');
+}
+
+// 카톡 주간 보고: 전용 폴더에서 날짜가 7일 이내인 비식별 입력만 포함한다.
+const kdir = join(outRoot, '3. Area of Responsibility', 'AI·HR', '카톡 주간 보고');
+if (existsSync(kdir)) {
+  const name = readdirSync(kdir).filter(n => /^\d{4}-W\d{2} 피클 입력\.md$/.test(n)).sort().at(-1);
+  if (name) {
+    const file = join(kdir, name), wk = name.slice(0,8);
+    const fd = openSync(file, 'r'); const h = Buffer.alloc(1024); let len;
+    try { len = readSync(fd,h,0,h.length,0); } finally { closeSync(fd); }
+    const head = h.subarray(0,len).toString('utf8').match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
+    const day = head?.[1].match(/^날짜: (\d{4}-\d{2}-\d{2})\r?$/m)?.[1];
+    const age = day ? (now - new Date(day + 'T00:00:00')) / 864e5 : NaN;
+    const att = wk + ' 카톡 주간 보고 상세.txt';
+    if (head && /^보안: 비식별\r?$/m.test(head[1]) && age>=0 && age<8 && existsSync(join(kdir,att))) {
+      const full = readFileSync(file,'utf8');
+      if (full.startsWith(head[0]) && full.includes('![[' + att + ']]')) out += '\n\n## 카톡 주간 보고 (' + day + ')\n\n' + full.slice(head[0].length).trim() + '\n\n상세 파일 위치: AI·HR/카톡 주간 보고/' + att + ' (OneDrive). 사용자에게 보고할 때 위 텍스트와 상세 파일을 함께 전달하고, 첨부가 불가능하면 미첨부라고 표시한다.\n';
+    }
+  }
 }
 
 const dir = join(outRoot, '3. Area of Responsibility', 'AI·HR');
