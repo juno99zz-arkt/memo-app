@@ -72,6 +72,10 @@
   .thumb { position: relative; } .thumb img, .thumb .ph { height: 96px; max-width: 170px; min-width: 64px; border-radius: 8px; border: 1px solid var(--line); object-fit: cover; cursor: zoom-in; background: #f3f4f6; }
   .thumb .ph { display: flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 11px; color: var(--muted); cursor: default; }
   .thumb .x { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(31,35,40,.65); color: #fff; font-size: 11px; line-height: 22px; padding: 0; cursor: pointer; }
+  #tblDlg .sheet { max-width: 640px; } #tblDlg .tgrid { overflow: auto; max-height: 52vh; margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+  #tblDlg table { border-collapse: collapse; width: 100%; } #tblDlg td { border: 1px solid var(--line); padding: 0; }
+  #tblDlg td input { width: 100%; min-width: 92px; border: 0; outline: none; padding: 9px 10px; font-size: 14px; background: transparent; } #tblDlg tr:first-child td input { font-weight: 700; background: #f3f4f6; } #tblDlg td input:focus { background: #eef4ff; }
+  #tblDlg .dim { width: 64px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
   #imgView { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; } #imgView img { max-width: 100%; max-height: 100%; border-radius: 8px; }
 
   /* 상태 숫자 */
@@ -170,12 +174,12 @@
 끝낸 줄은 앞에 '완료'를 붙이면 옮길 수 있어요"></textarea>
     </section>
     <section class="card c-memo">
-      <div class="chead"><span class="pill pill-memo">Refer</span><span class="grow"></span><button class="mini-btn" id="addImgNote" type="button">🖼 이미지</button></div>
+      <div class="chead"><span class="pill pill-memo">Refer</span><span class="grow"></span><button class="mini-btn" id="addTblNote" type="button">▦ 표</button><button class="mini-btn" id="addImgNote" type="button">🖼 이미지</button></div>
       <textarea id="note" spellcheck="false" placeholder="참고할 자료·링크·내용을 적으세요. 표·그림도 붙여넣을 수 있어요."></textarea>
       <div class="imgs" id="imgsNote"></div>
     </section>
     <section class="card c-think">
-      <div class="chead"><span class="pill pill-think">Thinking</span><span class="grow"></span><button class="mini-btn" id="addImgThink" type="button">🖼 이미지</button></div>
+      <div class="chead"><span class="pill pill-think">Thinking</span><span class="grow"></span><button class="mini-btn" id="addTblThink" type="button">▦ 표</button><button class="mini-btn" id="addImgThink" type="button">🖼 이미지</button></div>
       <textarea id="think" spellcheck="false" placeholder="떠오르는 생각을 자유롭게 적으세요."></textarea>
       <div class="imgs" id="imgsThink"></div>
     </section>
@@ -229,6 +233,7 @@
     <label class="lbl">쓰는 방법</label>
     <ol class="guide">
       <li><b>Completed Tasks</b> 이번 주 끝낸 일을 한 줄씩 · <b>To do List</b> 해야 할 일을 한 줄씩 · <b>Refer</b> 참고 자료 · <b>Thinking</b> 생각</li>
+      <li>Refer·Thinking의 <b>▦ 표</b> 버튼으로 행·열을 정해 표를 직접 만들 수 있습니다(마크다운 표로 들어가 옵시디언에서도 표로 보임)</li>
       <li>Refer·Thinking에는 그림도 붙여넣을 수 있습니다(캡처·복사한 이미지 붙여넣기, 끌어놓기, 🖼 이미지 버튼). 줄여서 암호화해 저장소 <code>img/</code>에 올리고, 옵시디언에는 <code>Attachments/</code> 첨부로 들어갑니다</li>
       <li>엑셀·구글 시트·웹의 표를 복사해 붙이면 Refer·Thinking에는 표(마크다운)로, To do List·Completed Tasks에는 한 줄(칸 | 칸)로 들어갑니다</li>
       <li>To do List에서 끝낸 줄은 앞에 <code>완료</code>를 쓰거나 <code>- [x]</code>로 바꾼 뒤 <b>✓ 완료한 줄 옮기기</b>를 누르면 Completed Tasks로 이동합니다</li>
@@ -275,6 +280,14 @@
   </div>
 </div>
 
+<div class="sheet-bg hidden" id="tblDlg">
+  <div class="sheet">
+    <div class="row"><div class="grow"><div class="wk">표 만들기</div><div class="muted small">첫 줄은 제목 줄입니다. 칸을 눌러 입력하세요 (Tab: 다음 칸)</div></div><button class="icon-btn" id="tblX" aria-label="닫기">✕</button></div>
+    <div class="row" style="margin-top:10px;gap:8px;align-items:center"><label class="muted small">행</label><input class="dim" id="tblR" type="number" min="1" max="30" value="3"><label class="muted small">열</label><input class="dim" id="tblC" type="number" min="1" max="10" value="3"></div>
+    <div class="tgrid"><table id="tblGrid"></table></div>
+    <div class="row" style="gap:8px"><button class="btn primary" id="tblOk" type="button" style="flex:1">삽입</button><button class="btn" id="tblCancel" type="button">취소</button></div>
+  </div>
+</div>
 <input type="file" id="imgPick" accept="image/*" multiple hidden>
 <div id="imgView" class="hidden"><img alt=""></div>
 
@@ -679,7 +692,7 @@ async function lock() {
   KEY = null; DB = null; SHA = null;
   IMG_MEM.forEach(u => URL.revokeObjectURL(u)); IMG_MEM.clear(); IMG_FAIL.clear(); document.querySelectorAll('.imgs').forEach(b => { b.innerHTML = ''; b.dataset.sig = ''; });
     $('done').value = $('todo').value = $('note').value = $('think').value = $('pastDone').value = $('pastTodo').value = $('pastNote').value = $('pastThink').value = ''; $('pastList').innerHTML = $('stamp').textContent = $('rate').textContent = '';
-  $('app').classList.add('hidden'); $('viewer').classList.add('hidden'); $('settings').classList.add('hidden');
+  $('app').classList.add('hidden'); $('viewer').classList.add('hidden'); $('settings').classList.add('hidden'); $('tblDlg').classList.add('hidden'); $('tblGrid').innerHTML = '';
   $('lock').classList.remove('hidden'); $('lockSub').textContent = '비밀번호를 입력하세요';
   $('newOnly').classList.add('hidden'); $('pw2').required = false; $('unlockBtn').textContent = '열기';
   pwMode = false; lockHasVault = !!lsGet('memo.cache'); applyLockMode();
@@ -876,6 +889,30 @@ function tableText(rows, md) {
   const esc = c => c.replace(/\|/g, '\\|').replace(/\n/g, '<br>'), line = r => '| ' + r.map(esc).join(' | ') + ' |';
   return [line(rows[0]), '| ' + rows[0].map(() => '---').join(' | ') + ' |', ...rows.slice(1).map(line)].join('\n');
 }
+function insertTable(el, rows, md) {   // 커서 자리에 표를 넣는다 (마크다운 표는 앞뒤에 빈 줄)
+  const before = el.value.slice(0, el.selectionStart), after = el.value.slice(el.selectionEnd);
+  let ins = tableText(rows, md);
+  if (md) ins = (!before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n') + ins + '\n' + (after && !after.startsWith('\n') ? '\n' : '');
+  el.focus();
+  if (!document.execCommand('insertText', false, ins)) { el.setRangeText(ins, el.selectionStart, el.selectionEnd, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); }
+}
+/* 표 직접 만들기: ▦ 표 버튼 → 행·열을 정하고 칸에 입력 → 마크다운 표로 삽입 */
+let tblTarget = 'note';
+function tblResize() {
+  const g = $('tblGrid'), R = Math.min(30, Math.max(1, +$('tblR').value || 1)), C = Math.min(10, Math.max(1, +$('tblC').value || 1));
+  const old = [...g.rows].map(r => [...r.cells].map(c => c.firstChild.value));
+  g.innerHTML = '';
+  for (let r = 0; r < R; r++) { const tr = g.insertRow(); for (let c = 0; c < C; c++) { const td = tr.insertCell(), i = document.createElement('input'); i.value = old[r]?.[c] || ''; i.placeholder = r ? '' : '제목'; i.autocomplete = 'off'; td.append(i); } }
+}
+function openTable(ta) { tblTarget = ta; $('tblR').value = 3; $('tblC').value = 3; $('tblGrid').innerHTML = ''; tblResize(); $('tblDlg').classList.remove('hidden'); setTimeout(() => $('tblGrid').querySelector('input')?.focus(), 50); }
+$('tblR').oninput = $('tblC').oninput = tblResize;
+$('tblX').onclick = $('tblCancel').onclick = () => $('tblDlg').classList.add('hidden');
+$('tblOk').onclick = () => {
+  const rows = [...$('tblGrid').rows].map(r => [...r.cells].map(c => c.firstChild.value.trim()));
+  $('tblDlg').classList.add('hidden');
+  if (rows.some(r => r.some(Boolean))) insertTable($(tblTarget), rows, true);
+};
+for (const [btn, ta] of [['addTblNote', 'note'], ['addTblThink', 'think']]) $(btn).onclick = () => openTable(ta);
 for (const id of ['note', 'think', 'pastNote', 'pastThink']) {   // 그림 끌어놓기
   $(id).addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
   $(id).addEventListener('drop', e => { const fs = [...e.dataTransfer.files].filter(f => f.type.startsWith('image/')); if (!fs.length) return; e.preventDefault(); (async () => { for (const f of fs) await addImage(f, id); })(); });
@@ -889,10 +926,7 @@ for (const [id, md] of [['note', true], ['think', true], ['pastNote', true], ['p
       return;
     }
     e.preventDefault();
-    const el = e.target, before = el.value.slice(0, el.selectionStart), after = el.value.slice(el.selectionEnd);
-    let ins = tableText(rows, md);
-    if (md) ins = (!before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n') + ins + '\n' + (after && !after.startsWith('\n') ? '\n' : '');
-    if (!document.execCommand('insertText', false, ins)) { el.setRangeText(ins, el.selectionStart, el.selectionEnd, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); }
+    insertTable(e.target, rows, md);
   });
 }
 
