@@ -211,19 +211,36 @@ async function hubActions() {
       .concat(items.length > 8 ? [`- …외 ${items.length - 8}건`] : []);
   } catch { return ['- AI 허브 상태를 읽지 못함']; }
 }
+/* ── 지식 수확 후보: 일요일 정리 리포트의 후보 구역(2일 안, 비식별 리포트만) — 주간 브리핑에서 번호를 고르게 한다 ── */
+function harvestBlock() {
+  for (const back of [0, 1]) {
+    const d = new Date(now); d.setDate(d.getDate() - back);
+    const p = join(repDir, `${ymd(d)} 정리 리포트.md`);
+    if (!existsSync(p)) continue;
+    const txt = readFileSync(p, 'utf8');
+    if (!['공개', '비식별'].includes((frontOf(txt).match(/^보안:\s*(\S+)/m) || [])[1])) continue;
+    const m = txt.match(/^## 지식 수확 후보 \(([^)]+)\)[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
+    if (m) return [`## ⑥ 지식 수확 후보 (${m[1]})`, '',
+      '> 주간 브리핑 끝에 아래 후보를 짧게 읽어 주고, 카드로 남길 것(K)과 AI 지식 글에 보강할 것(A)을 번호로 골라 달라고 물어보세요. 답은 "수확 K1 A2"처럼 받고, 주간 브리핑 회신에 원문 그대로 남기세요. 고를 게 없으면 "수확 없음".', '',
+      ...m[2].trim().split('\n').map(l => l.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a)), ''];
+  }
+  return [];
+}
+const harvestLines = harvestBlock();
 const hubLines = await hubActions();
 const englishLines = englishBrief(outRoot, now);
 
 let out = ['---', `생성: ${ymd(now)} ${p2(now.getHours())}:${p2(now.getMinutes())}`, `기간: ${sinceStr} ~ ${ymd(now)}`, '보안: 개인정보', 'tags: [피클]', '원본: AI 초안 (메모 앱 Actions가 매일 갱신)', '---', '',
   '# 피클 브리핑용 요약', '',
   ...(isWeeklyDay ? [`> **오늘은 주간 요약도 있습니다**: 같은 폴더의 \`${WEEKLY_NAME}.md\`(${prev})를 함께 읽고, 브리핑 끝에 지난 주 돌아보기와 이번 주 기한을 덧붙이세요.`, ''] : []),
-  `> 이 노트 하나와 **구글 캘린더**(지난 7일·다음 7일)를 읽고 브리핑하세요. 순서: ① 오늘 정리 리포트 → ② 할 일 → ③ AI 작업 남은 일 → ③-1 자동화 조치 필요 → ④ Thinking${englishLines.length ? ' → ⑤ 전화영어 복습' : ''} → 메모장·기한. 개인정보 노트 본문은 넣지 않았고, 할 일과 Thinking${englishLines.length ? '·전화영어 복습' : ''}은 사용자 본인 기록입니다.`, '',
+  `> 이 노트 하나와 **구글 캘린더**(지난 7일·다음 7일)를 읽고 브리핑하세요. 순서: ① 오늘 정리 리포트 → ② 할 일 → ③ AI 작업 남은 일 → ③-1 자동화 조치 필요 → ④ Thinking${englishLines.length ? ' → ⑤ 전화영어 복습' : ''}${harvestLines.length ? ' → ⑥ 지식 수확 후보(주간 브리핑 때 번호 고르기)' : ''} → 메모장·기한. 개인정보 노트 본문은 넣지 않았고, 할 일과 Thinking${englishLines.length ? '·전화영어 복습' : ''}은 사용자 본인 기록입니다.`, '',
   '## ① 오늘 정리 리포트', '', ...todayReport(), '',
   '## ② 할 일 (기한 있는 것)', '', ...inboxTodos(), '',
   '## ③ AI 작업 남은 일', '', ...aiWork(), '',
   '## ③-1 자동화 조치 필요 (AI 허브)', '', '> 오류·주의가 있으면 먼저 말하고, [직접] 항목은 사용자가 할 일로 전하세요.', '', ...hubLines, '',
   '## ④ Thinking', '', ...thinking(), '',
   ...englishLines,
+  ...harvestLines,
   '## 이번 주 · 지난 주 메모장', '', ...weekBlock(cur, '이번 주'), ...weekBlock(prev, '지난 주'),
   '## 최근 7일 정리 리포트 요약', '', ...(sum.length ? sum : ['- 읽을 수 있는 리포트 없음']), '',
   ...(topDue ? [`## 다가오는 기한 (${latest} 리포트 기준)`, '', topDue, ''] : []),
