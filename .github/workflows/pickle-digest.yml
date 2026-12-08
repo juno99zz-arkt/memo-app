@@ -28,6 +28,8 @@ jobs:
           repository: ${{ env.OBSIDIAN_REPO }}
           token: ${{ secrets.OBSIDIAN_TOKEN }}
           path: obsidian
+          fetch-depth: 0        # PC 동기화 멈춤 감지용 커밋 이력 (파일 내용은 최신만)
+          filter: blob:none
       - uses: actions/setup-node@v4
         with:
           node-version: 20

@@ -5,6 +5,7 @@
 // 사용: MEMO_PASSWORD=... node scripts/pickle-digest.mjs <vault.json> <옵시디언 저장소 폴더>
 import { openSync, readSync, closeSync, readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { webcrypto as crypto } from 'node:crypto';
 import { englishBrief } from './english-brief.mjs';
 
@@ -226,6 +227,17 @@ function harvestBlock() {
   }
   return [];
 }
+/* ── PC 동기화 멈춤 감지: PC 옵시디언 Git의 마지막 "vault backup:" 커밋이 72시간 넘게 없으면 맨 위에 경고 (2026-12-08~) ── */
+function pcSyncLines() {
+  try {
+    const t = Number(execFileSync('git', ['-C', outRoot, 'log', '-1', '--grep=^vault backup:', '--format=%ct'], { encoding: 'utf8' }).trim());
+    if (!t) return [];
+    const h = (now - t * 1000) / 36e5, d = new Date(t * 1000);
+    if (h <= 72) return [];
+    return [`> ⚠️ **PC 볼트 동기화 멈춤 의심**: PC 옵시디언에서 마지막으로 올라온 백업이 ${md(d)} ${p2(d.getHours())}:${p2(d.getMinutes())} (${Math.floor(h / 24)}일 전)입니다. 브리핑 맨 처음에 알리고, PC에서 옵시디언을 열어 Git 동기화 오류·충돌을 확인해 달라고 전하세요. 그동안 PC에만 있는 노트(야간 생각 기록 등)는 클라우드 정리·지식 수확에 들어가지 않습니다. 여행 등으로 PC를 켜지 않았다면 무시해도 됩니다.`, ''];
+  } catch (e) { console.log('PC 동기화 확인 실패:', e.message.split('\n')[0]); return []; }
+}
+const pcLines = pcSyncLines();
 const harvestLines = harvestBlock();
 const hubLines = await hubActions();
 const englishLines = englishBrief(outRoot, now);
@@ -233,6 +245,7 @@ const englishLines = englishBrief(outRoot, now);
 let out = ['---', `생성: ${ymd(now)} ${p2(now.getHours())}:${p2(now.getMinutes())}`, `기간: ${sinceStr} ~ ${ymd(now)}`, '보안: 개인정보', 'tags: [피클]', '원본: AI 초안 (메모 앱 Actions가 매일 갱신)', '---', '',
   '# 피클 브리핑용 요약', '',
   ...(isWeeklyDay ? [`> **오늘은 주간 요약도 있습니다**: 같은 폴더의 \`${WEEKLY_NAME}.md\`(${prev})를 함께 읽고, 브리핑 끝에 지난 주 돌아보기와 이번 주 기한을 덧붙이세요.`, ''] : []),
+  ...pcLines,
   `> 이 노트 하나와 **구글 캘린더**(지난 7일·다음 7일)를 읽고 브리핑하세요. 순서: ① 오늘 정리 리포트 → ② 할 일 → ③ AI 작업 남은 일 → ③-1 자동화 조치 필요 → ④ Thinking${englishLines.length ? ' → ⑤ 전화영어 복습' : ''}${harvestLines.length ? ' → ⑥ 지식 수확 후보(주간 브리핑 때 번호 고르기)' : ''} → 메모장·기한. 개인정보 노트 본문은 넣지 않았고, 할 일과 Thinking${englishLines.length ? '·전화영어 복습' : ''}은 사용자 본인 기록입니다.`, '',
   '## ① 오늘 정리 리포트', '', ...todayReport(), '',
   '## ② 할 일 (기한 있는 것)', '', ...inboxTodos(), '',
