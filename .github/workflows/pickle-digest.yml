@@ -55,6 +55,8 @@ jobs:
           MEMO_PASSWORD: ${{ secrets.MEMO_PASSWORD }}
           WEEKLY: ${{ inputs.weekly && '1' || '' }}
         run: node scripts/pickle-digest.mjs vault.json obsidian
+      - name: 영어 공부 기록부 만들기
+        run: node scripts/english-log.mjs obsidian
       - name: 옵시디언 저장소에 커밋
         working-directory: obsidian
         run: |
