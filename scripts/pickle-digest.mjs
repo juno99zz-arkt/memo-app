@@ -63,13 +63,14 @@ const plain = s => s.replace(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g, '$1');
 const repDir = join(outRoot, '3. Area of Responsibility', 'AI·HR', '정리 리포트');
 const since = new Date(now); since.setDate(since.getDate() - DAYS); const sinceStr = ymd(since);
 const reports = existsSync(repDir) ? readdirSync(repDir).filter(f => /^\d{4}-\d{2}-\d{2} 정리 리포트\.md$/.test(f) && f.slice(0, 10) >= sinceStr).sort() : [];
+// 한 줄 요약: 예전 `**한 줄 요약**: …`, 11/9~ `## 한 줄 요약` 다음 줄, 클라우드 정리(11/20~)의 `# 제목` 다음 첫 문단 — 모두 읽음
+const oneLine = txt => (txt.match(/^\*\*한 줄 요약\*\*:\s*(.+)$/m) || txt.match(/^## 한 줄 요약[ \t]*\r?\n(?:[ \t]*\r?\n)*(?!#)(.+)$/m) || txt.match(/^# [^\n]*\r?\n(?:[ \t]*\r?\n)*(?![#>|-])(\S.*)$/m) || [])[1];
 const sum = [], skipped = [];
 let topDue = '', latest = '';
 for (const f of reports) {
   const txt = readFileSync(join(repDir, f), 'utf8'), sec = (frontOf(txt).match(/^보안:\s*(\S+)/m) || [])[1];
   if (!['공개', '비식별'].includes(sec)) { skipped.push(f.slice(0, 10)); continue; }
-  // 예전 형식 `**한 줄 요약**: …` 과 11/9부터 쓰는 `## 한 줄 요약` 제목 다음 줄 형식 모두 읽음
-  const one = (txt.match(/^\*\*한 줄 요약\*\*:\s*(.+)$/m) || txt.match(/^## 한 줄 요약[ \t]*\r?\n(?:[ \t]*\r?\n)*(?!#)(.+)$/m) || [])[1];
+  const one = oneLine(txt);
   if (one) sum.push(`- ${f.slice(5, 10).replace('-', '/')} ${plain(one).trim()}`);
   const top = txt.match(/^## 다음 기한 Top \d+\s*\n([\s\S]*?)(?=^## |\s*$(?![\s\S]))/m);
   if (top) { topDue = plain(top[1]).trim(); latest = f.slice(0, 10); }
@@ -83,9 +84,9 @@ function todayReport() {
   if (!existsSync(p)) return [`- 오늘 정리 리포트가 아직 없음${reports.length ? ` (최신: ${reports[reports.length - 1].slice(0, 10)})` : ''}`];
   const txt = readFileSync(p, 'utf8');
   if (!['공개', '비식별'].includes((frontOf(txt).match(/^보안:\s*(\S+)/m) || [])[1])) return ['- 오늘 리포트는 보안 표시 때문에 싣지 않음'];
-  const one = (txt.match(/^\*\*한 줄 요약\*\*:\s*(.+)$/m) || txt.match(/^## 한 줄 요약[ \t]*\r?\n(?:[ \t]*\r?\n)*(?!#)(.+)$/m) || [])[1];
+  const one = oneLine(txt);
   const sys = secOf(txt, '체계 상태').split('\n').map(l => l.trim()).filter(l => /^[-*]\s/.test(l)).slice(0, 5).map(l => '- ' + cut(plain(l.replace(/^[-*]\s+/, '')), 220));
-  const check = secOf(txt, '확인 필요').split('\n').map(l => l.trim()).filter(l => /^[-*]\s/.test(l)).slice(0, 5).map(l => '- ' + cut(plain(l.replace(/^[-*]\s+/, '')), 160));
+  const check = secOf(txt, '(?:보류·)?확인 필요').split('\n').map(l => l.trim()).filter(l => /^[-*]\s/.test(l)).slice(0, 5).map(l => '- ' + cut(plain(l.replace(/^[-*]\s+/, '')), 160));
   return [...(one ? [`**요약**: ${plain(one).trim()}`, ''] : []), ...(sys.length ? ['**체계 상태**', ...sys, ''] : []), ...(check.length ? ['**확인 필요**', ...check] : [])];
 }
 
