@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { webcrypto as crypto } from 'node:crypto';
 import { englishBrief } from './english-brief.mjs';
+import { selectWikiLines } from './pickle-wiki.mjs';
 
 const [vaultPath, outRoot] = process.argv.slice(2);
 const password = process.env.MEMO_PASSWORD;
@@ -92,13 +93,14 @@ function todayReport() {
 
 /* ── ② Inbox 할 일: vault-agent 할 일 수집 결과에서 기한 있는 것만 ── */
 const digestPath = join(outRoot, '3. Area of Responsibility', '브리핑', '할 일·주요사항.md');
-function inboxTodos() {
+function inboxTodos(wikiItems) {
   if (!existsSync(digestPath)) return ['- 할 일 수집 결과 없음 (vault-agent 할 일 수집이 아직 볼트에 쓰지 않음)'];
   const d = readFileSync(digestPath, 'utf8'), updated = (frontOf(d).match(/^updated:\s*(.+)$/m) || [])[1] || '미확인';
   const tidy = l => cut(plain(l.replace(/^- \[[ xX]\]\s*/, '- ').replace(/ \[\[[^\]]+\]\]/g, '')), 160);
   const head = h => (d.match(new RegExp(`^## ${h}[^\\n]*$`, 'm')) || [''])[0].replace(/^## /, '');
   const items = h => secOf(d, h).split('\n').filter(l => /^- \[/.test(l));
   const urgent = items('🔴'), dated = items('✅').filter(l => / — (D-\d+|\*\*오늘\*\*)/.test(l)).slice(0, 10), overdue = items('⏳');
+  wikiItems.push(...[...urgent, ...dated].map(l => plain(l.replace(/^- \[[ xX]\]\s*/, '').replace(/ — (?:D-\d+|\*\*).*$/, '').replace(/ \[\[[^\]]+\]\]/g, ''))));
   return [`자료 기준: ${updated}${updated !== ymd(now) ? ' (오늘 수집 아님)' : ''} · 완료 체크는 메모 앱 기준`, '',
     `**${head('🔴') || '오늘·임박'}**`, ...(urgent.length ? urgent.map(tidy) : ['- 없음']), '',
     `**기한 있는 열린 할 일 (가까운 순 ${dated.length})**`, ...(dated.length ? dated.map(tidy) : ['- 없음']), '',
@@ -242,14 +244,18 @@ const pcLines = pcSyncLines();
 const harvestLines = harvestBlock();
 const hubLines = await hubActions();
 const englishLines = englishBrief(outRoot, now);
+const wikiItems = topDue.split('\n').filter(l => /^\s*(?:[-*]\s+|\d+[.)]\s+)/.test(l));
+const inboxLines = inboxTodos(wikiItems);
+const wikiLines = selectWikiLines(outRoot, wikiItems);
 
 let out = ['---', `생성: ${ymd(now)} ${p2(now.getHours())}:${p2(now.getMinutes())}`, `기간: ${sinceStr} ~ ${ymd(now)}`, '보안: 개인정보', 'tags: [피클]', '원본: AI 초안 (메모 앱 Actions가 매일 갱신)', '---', '',
   '# 피클 브리핑용 요약', '',
   ...(isWeeklyDay ? [`> **오늘은 주간 요약도 있습니다**: 같은 폴더의 \`${WEEKLY_NAME}.md\`(${prev})를 함께 읽고, 브리핑 끝에 지난 주 돌아보기와 이번 주 기한을 덧붙이세요.`, ''] : []),
   ...pcLines,
-  `> 이 노트 하나와 **구글 캘린더**(지난 7일·다음 7일)를 읽고 브리핑하세요. 순서: ① 오늘 정리 리포트 → ② 할 일 → ③ AI 작업 남은 일 → ③-1 자동화 조치 필요 → ④ Thinking${englishLines.length ? ' → ⑤ 전화영어 복습' : ''}${harvestLines.length ? ' → ⑥ 지식 수확 후보(주간 브리핑 때 번호 고르기)' : ''} → 메모장·기한. 개인정보 노트 본문은 넣지 않았고, 할 일과 Thinking${englishLines.length ? '·전화영어 복습' : ''}은 사용자 본인 기록입니다.`, '',
+  `> 이 노트 하나와 **구글 캘린더**(지난 7일·다음 7일)를 읽고 브리핑하세요. 순서: ① 오늘 정리 리포트 → ② 할 일 → 오늘 참고할 위키(할 일과 관련된 내 위키 요점, 필요할 때 한 줄로) → ③ AI 작업 남은 일 → ③-1 자동화 조치 필요 → ④ Thinking${englishLines.length ? ' → ⑤ 전화영어 복습' : ''}${harvestLines.length ? ' → ⑥ 지식 수확 후보(주간 브리핑 때 번호 고르기)' : ''} → 메모장·기한. 개인정보 노트 본문은 넣지 않았고, 할 일과 Thinking${englishLines.length ? '·전화영어 복습' : ''}은 사용자 본인 기록입니다.`, '',
   '## ① 오늘 정리 리포트', '', ...todayReport(), '',
-  '## ② 할 일 (기한 있는 것)', '', ...inboxTodos(), '',
+  '## ② 할 일 (기한 있는 것)', '', ...inboxLines, '',
+  '## 오늘 참고할 위키', '', ...wikiLines, '',
   '## ③ AI 작업 남은 일', '', ...aiWork(), '',
   '## ③-1 자동화 조치 필요 (AI 허브)', '', '> 오류·주의가 있으면 먼저 말하고, [직접] 항목은 사용자가 할 일로 전하세요.', '', ...hubLines, '',
   '## ④ Thinking', '', ...thinking(), '',
