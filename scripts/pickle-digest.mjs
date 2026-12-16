@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { webcrypto as crypto } from 'node:crypto';
 import { englishBrief } from './english-brief.mjs';
 import { selectWikiLines } from './pickle-wiki.mjs';
+import { claudeRequestLines } from './pickle-requests.mjs';
 
 const [vaultPath, outRoot] = process.argv.slice(2);
 const password = process.env.MEMO_PASSWORD;
@@ -243,6 +244,7 @@ function pcSyncLines() {
 const pcLines = pcSyncLines();
 const harvestLines = harvestBlock();
 const hubLines = await hubActions();
+const requestLines = claudeRequestLines(outRoot, now);
 const englishLines = englishBrief(outRoot, now);
 const wikiItems = topDue.split('\n').filter(l => /^\s*(?:[-*]\s+|\d+[.)]\s+)/.test(l));
 const inboxLines = inboxTodos(wikiItems);
@@ -252,12 +254,13 @@ let out = ['---', `생성: ${ymd(now)} ${p2(now.getHours())}:${p2(now.getMinutes
   '# 피클 브리핑용 요약', '',
   ...(isWeeklyDay ? [`> **오늘은 주간 요약도 있습니다**: 같은 폴더의 \`${WEEKLY_NAME}.md\`(${prev})를 함께 읽고, 브리핑 끝에 지난 주 돌아보기와 이번 주 기한을 덧붙이세요.`, ''] : []),
   ...pcLines,
-  `> 이 노트 하나와 **구글 캘린더**(지난 7일·다음 7일)를 읽고 브리핑하세요. 순서: ① 오늘 정리 리포트 → ② 할 일 → 오늘 참고할 위키(할 일과 관련된 내 위키 요점, 필요할 때 한 줄로) → ③ AI 작업 남은 일 → ③-1 자동화 조치 필요 → ④ Thinking${englishLines.length ? ' → ⑤ 전화영어 복습' : ''}${harvestLines.length ? ' → ⑥ 지식 수확 후보(주간 브리핑 때 번호 고르기)' : ''} → 메모장·기한. 개인정보 노트 본문은 넣지 않았고, 할 일과 Thinking${englishLines.length ? '·전화영어 복습' : ''}은 사용자 본인 기록입니다.`, '',
+  `> 이 노트 하나와 **구글 캘린더**(지난 7일·다음 7일)를 읽고 브리핑하세요. 순서: ① 오늘 정리 리포트 → ② 할 일 → 오늘 참고할 위키(할 일과 관련된 내 위키 요점, 필요할 때 한 줄로) → ③ AI 작업 남은 일 → ③-1 자동화 조치 필요${requestLines.length ? ' → ③-2 Claude Duet 요청' : ''} → ④ Thinking${englishLines.length ? ' → ⑤ 전화영어 복습' : ''}${harvestLines.length ? ' → ⑥ 지식 수확 후보(주간 브리핑 때 번호 고르기)' : ''} → 메모장·기한. 개인정보 노트 본문은 넣지 않았고, 할 일과 Thinking${englishLines.length ? '·전화영어 복습' : ''}은 사용자 본인 기록입니다.`, '',
   '## ① 오늘 정리 리포트', '', ...todayReport(), '',
   '## ② 할 일 (기한 있는 것)', '', ...inboxLines, '',
   '## 오늘 참고할 위키', '', ...wikiLines, '',
   '## ③ AI 작업 남은 일', '', ...aiWork(), '',
   '## ③-1 자동화 조치 필요 (AI 허브)', '', '> 오류·주의가 있으면 먼저 말하고, [직접] 항목은 사용자가 할 일로 전하세요.', '', ...hubLines, '',
+  ...requestLines,
   '## ④ Thinking', '', ...thinking(), '',
   ...englishLines,
   ...harvestLines,
