@@ -39,7 +39,7 @@ export function selectWikiLines(outRoot, items) {
   const taskWords = keywords(items.join('\n'));
   const matches = [];
   for (const folder of taskWords.length ? folders : []) {
-    const dir = join(outRoot, 'Wiki', folder);
+    const dir = join(outRoot, '1. Wiki', folder);
     if (!existsSync(dir)) continue;
     for (const note of readdirSync(dir, { withFileTypes: true })) {
       if (!note.isFile() || !note.name.endsWith('.md')) continue;
